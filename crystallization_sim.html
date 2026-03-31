@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:#080912;color:#dde;font-family:sans-serif;font-size:12px;display:flex;flex-direction:column;height:100vh;overflow:hidden;}
+#toolbar{display:flex;flex-direction:column;background:#0f1025;border-bottom:1px solid #1e2240;flex-shrink:0;}
+.run-row{display:flex;flex-wrap:wrap;gap:5px 8px;padding:5px 10px;align-items:flex-end;border-bottom:1px solid #181a30;}
+.run-label{font-size:10px;font-weight:500;padding:2px 8px;border-radius:4px;margin-right:2px;align-self:center;white-space:nowrap;}
+.r1-label{background:#1e2a50;color:#7799ff;}.r2-label{background:#1e3020;color:#55cc88;}
+.field{display:flex;flex-direction:column;gap:2px;}
+.field label{font-size:10px;color:#6677aa;}
+.field input,.field select{width:70px;padding:3px 5px;border:1px solid #2a3560;border-radius:5px;background:#141630;color:#dde;font-size:12px;text-align:center;}
+.field select{width:130px;text-align:left;}
+.field.rpm input{width:58px;border-color:#2a4040;}
+.sep{width:1px;height:32px;background:#1e2240;margin:0 2px;}
+.btn-row{display:flex;gap:6px;padding:4px 10px;align-items:center;background:#0a0b1c;border-top:1px solid #181a30;flex-wrap:wrap;}
+.run-btn{padding:5px 16px;border:none;border-radius:6px;background:#534ab7;color:#fff;cursor:pointer;font-size:12px;font-weight:500;}
+.run-btn:hover{background:#6a60d0;}.run-btn:disabled{background:#252340;color:#445;cursor:default;}
+.stop-btn{padding:5px 12px;border:1px solid #443;border-radius:6px;background:transparent;color:#aab;cursor:pointer;font-size:11px;}
+.store-field{display:flex;align-items:center;gap:5px;font-size:11px;color:#6677aa;}
+.store-field input{width:55px;padding:3px 5px;border:1px solid #2a3560;border-radius:5px;background:#141630;color:#dde;font-size:12px;text-align:center;}
+#cards{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;padding:5px 10px;background:#0f1020;flex-shrink:0;}
+.card{background:#181928;border:0.5px solid #2a2d4a;border-radius:6px;padding:5px 9px;}
+.cl{font-size:10px;color:#5566aa;margin-bottom:1px;}.cv{font-size:12px;font-weight:500;line-height:1.4;}.cs{font-size:9px;color:#445;margin-top:1px;}
+#stage{flex:1;display:flex;overflow:hidden;min-height:0;}
+#sim-wrap{flex:1;position:relative;}
+canvas#simCv{display:block;position:absolute;top:0;left:0;width:100%;height:100%;}
+#rp{position:absolute;right:0;top:0;bottom:0;width:0;background:#0c0d1e;border-left:1px solid #1e2240;overflow:hidden;transition:width 0.45s ease;display:flex;flex-direction:column;}
+#rp.open{width:320px;}
+#res-title{padding:7px 12px;font-size:12px;font-weight:500;color:#aabbff;border-bottom:1px solid #1e2240;flex-shrink:0;display:flex;justify-content:space-between;align-items:center;}
+#res-cards{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:7px 10px;flex-shrink:0;}
+.rcard{background:#131428;border:0.5px solid #2a2d4a;border-radius:6px;padding:5px 9px;}
+.rl{font-size:10px;color:#5566aa;margin-bottom:1px;}.rv{font-size:12px;font-weight:500;line-height:1.5;}.rs{font-size:9px;color:#445;margin-top:1px;}
+.rcard.emp{border-color:#2a3d2a;}.rcard.decarb{border-color:#3a2d5a;}
+.rcard.visc{border-color:#2a3a4a;}.rcard.agit{border-color:#2a3a2a;}.rcard.wide{grid-column:span 2;}
+.rcard.warn{border-color:#553322;}
+#phCv{display:block;margin:4px 10px;border-radius:6px;border:0.5px solid #2a2d4a;}
+#viCv{display:block;margin:0 10px 4px;border-radius:6px;border:0.5px solid #2a2d4a;}
+#res-interp{margin:0 10px 7px;padding:7px;background:#131428;border-radius:6px;font-size:11px;color:#99aacc;line-height:1.6;overflow-y:auto;max-height:80px;}
+.legrow{display:flex;flex-wrap:wrap;gap:4px 10px;padding:3px 10px;background:#06070f;border-top:1px solid #12132a;flex-shrink:0;font-size:10px;}
+.leg{display:flex;align-items:center;gap:3px;color:#556;}
+.ld{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+#status-bar{padding:3px 10px;background:#0a0b1a;border-top:1px solid #1a1b2e;font-size:10px;color:#5566aa;flex-shrink:0;display:flex;align-items:center;gap:8px;}
+#prog-bar{flex:1;height:3px;background:#1a1b2e;border-radius:2px;overflow:hidden;}
+#prog-fill{height:100%;background:#534ab7;width:0%;transition:width 0.1s;}
+</style>
+</head><body>
+
+<div id="toolbar">
+  <div class="run-row">
+    <span class="run-label r1-label">Run 1 — Live resin blend</span>
+    <div class="field"><label>THCA LR %</label><input id="r1-thca" type="number" value="61.17" min="0" max="90" step="0.5"></div>
+    <div class="field"><label>CBDA LR %</label><input id="r1-cbda" type="number" value="31.83" min="0" max="80" step="0.5"></div>
+    <div class="field"><label>THCA isolate %</label><input id="r1-iso" type="number" value="0" min="0" max="50" step="1"></div>
+    <div class="field"><label>CBDA state</label>
+      <select id="r1-decarb" title="Auto-updated if temp≥65°C and conversion>5%">
+        <option value="0">Non-decarbed (CBDA)</option>
+        <option value="0.5">~50% decarbed</option>
+        <option value="1">Fully decarbed (CBD)</option>
+      </select>
+    </div>
+    <div class="sep"></div>
+    <div class="field"><label>Temp °C</label><input id="r1-temp" type="number" value="80" min="40" max="160" step="5"></div>
+    <div class="field"><label>Vac abs. mmHg</label><input id="r1-vac" type="number" value="0" min="0" max="760" step="10"></div>
+    <div class="field"><label>Time (min)</label><input id="r1-time" type="number" value="270" min="10" max="480" step="10"></div>
+    <div class="field rpm"><label>Agitation RPM</label><input id="r1-rpm" type="number" value="250" min="0" max="600" step="10"></div>
+    <div class="field"><label>Vessel</label>
+      <select id="r1-vessel">
+        <option value="reactor">Glass reactor (jacketed)</option>
+        <option value="beaker">Open beaker / hot plate</option>
+        <option value="flask">Round bottom flask</option>
+        <option value="pan">Wide shallow pan</option>
+      </select>
+    </div>
+  </div>
+  <div class="run-row">
+    <span class="run-label r2-label">Run 2 — Terpene addition</span>
+    <div class="field"><label>Terpenes added %</label><input id="r2-terp" type="number" value="7" min="0" max="15" step="0.5"></div>
+    <div class="sep"></div>
+    <div class="field"><label>Temp °C</label><input id="r2-temp" type="number" value="70" min="20" max="100" step="5"></div>
+    <div class="field"><label>Vac abs. mmHg</label><input id="r2-vac" type="number" value="0" min="0" max="760" step="10"></div>
+    <div class="field"><label>Time (min)</label><input id="r2-time" type="number" value="75" min="5" max="180" step="5"></div>
+    <div class="field rpm"><label>Agitation RPM</label><input id="r2-rpm" type="number" value="250" min="0" max="600" step="10"></div>
+  </div>
+  <div class="btn-row">
+    <button class="run-btn" id="btnRun" onclick="startSim()">▶ Run simulation</button>
+    <button class="stop-btn" id="btnStop" style="display:none" onclick="stopSim()">■ Stop</button>
+    <div class="sep"></div>
+    <div class="store-field"><label>Batch size (g)</label><input id="batch-size" type="number" value="5500" min="50" max="50000" step="50"></div>
+    <div class="sep"></div>
+    <div class="store-field"><label>Storage °C</label><input id="f-store" type="number" value="22" min="4" max="35" step="1">
+      <span style="font-size:10px;color:#334;">(natural cool after Run 2)</span>
+    </div>
+  </div>
+</div>
+
+<div id="cards">
+  <div class="card"><div class="cl">THCA mole fraction</div><div class="cv" id="cv-x">—</div><div class="cs">live — updates with decarb</div></div>
+  <div class="card"><div class="cl">CBDA→CBD / CBD→Y</div><div class="cv" id="cv-decarb">—</div><div class="cs">Moreno 2020 k₂/k₈ model</div></div>
+  <div class="card"><div class="cl">Total retained terpene</div><div class="cv" id="cv-terp">—</div><div class="cs">exp / best / worst (n=8)</div></div>
+  <div class="card"><div class="cl">Onset temp</div><div class="cv" id="cv-onset">—</div><div class="cs">exp / best / worst</div></div>
+  <div class="card"><div class="cl">Risk at storage temp</div><div class="cv" id="cv-risk">—</div><div class="cs">expected outcome</div></div>
+</div>
+
+<div id="stage">
+  <div id="sim-wrap"><canvas id="simCv"></canvas></div>
+  <div id="rp">
+    <div id="res-title">
+      <span>Simulation results</span>
+      <button onclick="closeResults()" style="background:transparent;border:none;color:#6677aa;cursor:pointer;font-size:16px;line-height:1;">✕</button>
+    </div>
+    <div id="res-cards">
+      <div class="rcard visc wide">
+        <div class="rl">Viscosity @ 33°C — multivariate model (V1–V10 bench calibration)</div>
+        <div class="rv" id="rv-visc">—</div>
+        <div class="rs" id="rv-visc-range">—</div>
+      </div>
+      <div class="rcard"><div class="rl">Onset — expected</div><div class="rv" id="rv-onset">—</div><div class="rs" id="rv-onset-range">—</div></div>
+      <div class="rcard"><div class="rl">Safety margin</div><div class="rv" id="rv-margin">—</div><div class="rs" id="rv-margin-range">—</div></div>
+      <div class="rcard"><div class="rl">Risk</div><div class="rv" id="rv-risk">—</div><div class="rs" id="rv-risk-sub">—</div></div>
+      <div class="rcard decarb wide" id="rv-decarb-card">
+        <div class="rl">Decarboxylation — Moreno 2020 consecutive model (CBDA→CBD→Y)</div>
+        <div class="rv" id="rv-decarb">—</div>
+        <div class="rs" id="rv-decarb-sub">k₂: Ea=70.4kJ/mol · k₈: Ea=112.6kJ/mol · f_vac·f_agit·f_mat on k₂ only</div>
+      </div>
+      <div class="rcard agit wide">
+        <div class="rl">Agitation — laminar N^(2/3) · Skelland/Calderbank · anchor=250rpm</div>
+        <div class="rv" id="rv-agit">—</div>
+        <div class="rs" id="rv-agit-sub">f_agit=0.25+0.75×(rpm/250)^(2/3) · est. ±15%</div>
+      </div>
+      <div class="rcard emp wide">
+        <div class="rl">Total process terpene retention — empirical (n=8 reactor runs)</div>
+        <div class="rv" id="rv-terp-emp">—</div>
+        <div class="rs">Anchor: 80°C R1+70°C R2 / full vac / 250rpm / reactor · mean 15.4% loss · SD 8.6%</div>
+      </div>
+    </div>
+    <canvas id="phCv" width="298" height="122"></canvas>
+    <canvas id="viCv" width="298" height="65"></canvas>
+    <div id="res-interp">Run simulation to see results.</div>
+  </div>
+</div>
+
+<div class="legrow">
+  <div class="leg"><div class="ld" style="background:#4466ff"></div>THCA LR</div>
+  <div class="leg"><div class="ld" style="background:#22cc88"></div>CBDA LR</div>
+  <div class="leg"><div class="ld" style="background:#eee;border:1px solid #aaa"></div>THCA isolate</div>
+  <div class="leg"><div class="ld" style="background:#ffaa22"></div>Terpene</div>
+  <div class="leg"><div class="ld" style="background:#ff7733;opacity:.8"></div>Evaporating</div>
+  <div class="leg"><div class="ld" style="background:#cc88ff;opacity:.8"></div>CO₂ (decarb)</div>
+  <div class="leg"><div class="ld" style="background:#ff4444;opacity:.7"></div>CBD→Y (degraded)</div>
+  <div class="leg"><div class="ld" style="background:#aabbff;border:1px solid #5577ff"></div>THCA crystal</div>
+  <div class="leg"><div class="ld" style="background:#aaffcc;border:1px solid #22cc88"></div>CBDA crystal</div>
+  <div class="leg" style="color:#5577ff;">- - - H-bond</div>
+</div>
+
+<div id="status-bar">
+  <span id="stat-txt">Ready — configure parameters and press ▶ Run simulation</span>
+  <div id="prog-bar"><div id="prog-fill"></div></div>
+  <span id="stat-pct">0%</span>
+</div>
+
+<script>
+// ── Constants ─────────────────────────────────────────────────────
+const DHA=3.68,DHB=5.8;
+const MW_THCA=358.47,MW_CBDA=360.44,MW_CBD=314.46;
+const ISO_PURITY=0.954,LR_THCA_PUR=0.741,LR_CBDA_PUR=0.609;
+const LR_THCA_TERP=0.123,LR_CBDA_TERP=0.080;
+const R=8.314;
+
+// ── Moreno 2020 consecutive decarb model ─────────────────────────
+// Source: Ind. Eng. Chem. Res. 2020, 59, 20307−20315
+// doi: 10.1021/acs.iecr.0c03791
+// Mass balance correction model — Table 2
+// Reaction: CBDA →[k₂]→ CBD →[k₈]→ Y (degradation products)
+//
+// k₂: CBDA decarboxylation  Ea=70.4 kJ/mol  A=1.27×10⁶ s⁻¹
+// k₈: CBD degradation        Ea=112.6 kJ/mol A=1.392×10¹⁰ s⁻¹
+//
+// Verified vs Table 2 values (×10³ s⁻¹):
+//   k₂: 80°C=0.049 ✓  100°C=0.179 ✓  120°C=0.566 ✓  140°C=1.606 ✓
+//   k₈: 80°C≈0   ✓   100°C=0.002 ✓  120°C=0.015 ✓  140°C=0.080 ✓
+//
+// f_vac, f_agit, f_mat applied to k₂ only (CO₂ removal accelerates decarb)
+// k₈ is thermal decomposition — not affected by vacuum or agitation
+const MORENO_A2=1.27e6,  MORENO_EA2=70400;   // CBDA→CBD
+const MORENO_A8=1.392e10,MORENO_EA8=112600;  // CBD→Y
+const F_MATRIX=0.90;
+
+function k2Base(tc){return MORENO_A2*Math.exp(-MORENO_EA2/(R*(tc+273.15)));}
+function k8Base(tc){return MORENO_A8*Math.exp(-MORENO_EA8/(R*(tc+273.15)));}
+
+// ── Agitation — laminar N^(2/3) ──────────────────────────────────
+// Skelland/Calderbank-Moo-Young, laminar regime Re≈9 @ 250rpm
+// Anchor: 250rpm (all 8 empirical runs)
+const RPM_ANCHOR=250;
+function fAgitEvap(rpm){return 0.25+0.75*Math.pow(Math.max(0,rpm)/RPM_ANCHOR,2/3);}
+function fAgitDecarb(rpm){return 0.93+0.07*Math.pow(Math.max(0,rpm)/RPM_ANCHOR,2/3);}
+
+// ── Vacuum factor for decarb ──────────────────────────────────────
+function fVacDecarb(p){return 1.0+0.40*Math.pow(Math.max(0,(760-p)/760),0.55);}
+const VFMAP={reactor:0.88,beaker:1.00,flask:0.82,pan:1.08};
+function fVesselDecarb(v,p){const fv=VFMAP[v]||1.0;return 1.0+(fv-1.0)*(p/760);}
+
+// Effective k₂ with all correction factors
+function k2Eff(tc,p,v,rpm){
+  return k2Base(tc)*fVacDecarb(p)*fVesselDecarb(v,p)*F_MATRIX*fAgitDecarb(rpm);
+}
+
+// ── Terpene evaporation ───────────────────────────────────────────
+const BASE_R1=0.032,BASE_R2=0.00140;
+function terpLossR1Rate(tc,vac,batch,vessel,rpm){
+  const vf=Math.pow(Math.max(0,(760-vac)/760),1.5);
+  if(vf<0.02)return 0.001;
+  const tf=Math.exp(0.038*(tc-60));
+  const sf=Math.pow(8000/Math.max(50,batch),0.33);
+  const vesf={reactor:1.0,beaker:1.4,flask:0.8,pan:2.2};
+  return BASE_R1*tf*vf*sf*(vesf[vessel]||1.0)*fAgitEvap(rpm);
+}
+function terpLossR2Rate(tc,vac,rpm){
+  const tf=Math.exp(0.038*(tc-60));
+  return BASE_R2*tf*(1.0+0.5*Math.pow(Math.max(0,(760-vac)/760),1.5))*fAgitEvap(rpm);
+}
+
+// ── Empirical total process terpene loss ─────────────────────────
+const EMP_MEAN=0.154,EMP_SD=0.086;
+function empiricalLossScaled(r1tc,r1vac,r1t,r1rpm,r2tc,r2vac,r2t,r2rpm){
+  const aR1=Math.exp(0.038*20)*1.0*270*fAgitEvap(250);
+  const aR2=Math.exp(0.038*10)*(1.0+0.5)*75*fAgitEvap(250);
+  const aTotal=aR1+aR2;
+  const r1vf=Math.pow(Math.max(0,(760-r1vac)/760),1.5);
+  const r2vf=0.5*Math.pow(Math.max(0,(760-r2vac)/760),1.5);
+  const cR1=Math.exp(0.038*(r1tc-60))*r1vf*r1t*fAgitEvap(r1rpm);
+  const cR2=Math.exp(0.038*(r2tc-60))*(1.0+r2vf)*r2t*fAgitEvap(r2rpm);
+  const scale=(cR1+cR2)/aTotal;
+  const ms=Math.min(0.99,EMP_MEAN*scale);
+  return{expected:ms,low:Math.max(0,ms-EMP_SD),high:Math.min(0.99,ms+EMP_SD)};
+}
+
+// ── Multivariate viscosity — 10-point bench calibration ──────────
+// ln(η)=β0+β1·T+β2·C+β3·D+β4·(T·D)
+// T=R2 added terpene retained%, C=CBDa LR fraction, D=decarb state 0-1
+const B0=12.85,B1=-0.940,B2=-2.850,B3=1.380,B4=-0.285;
+const VISC_B=8000,VISC_TREF=306.15;
+function calcViscMV(r2Ret,cbdaLRfrac,cbdaFrac,tempC){
+  const T=Math.max(0.1,r2Ret),C=Math.max(0,Math.min(1,cbdaLRfrac)),D=Math.max(0,Math.min(1,cbdaFrac));
+  return Math.round(Math.exp(B0+B1*T+B2*C+B3*D+B4*T*D)*Math.exp(VISC_B*(1/(tempC+273.15)-1/VISC_TREF)));
+}
+
+// ── Helpers ───────────────────────────────────────────────────────
+function gf(id){const e=document.getElementById(id);return e?parseFloat(e.value)||0:0;}
+function gs(id){const e=document.getElementById(id);return e?e.value:'';}
+function sv(id,v){const e=document.getElementById(id);if(e)e.textContent=v;}
+
+// ── Phase chemistry ───────────────────────────────────────────────
+function terpDep(p){return p*0.651*1.8+p*0.269*1.1+p*0.065*0.9;}
+function liqA(x,Ta){if(x<=1e-6)return Ta;const d=1-(1/DHA)*Math.log(1-x);return d<=0.01?Ta*5:Ta/d;}
+function liqB(x,Tb){if(x>=1-1e-6)return Tb;const d=1-(1/DHB)*Math.log(1-x);return d<=0.01?Tb*5:Tb/d;}
+function getOnset(mf,terp){const dep=terpDep(terp);return Math.min(liqA(mf,430-dep),liqB(mf,395-dep))-273.15;}
+
+// molFracLive now uses Moreno consecutive model outputs
+// cbdaRem: fraction of original CBDA still remaining (0→1)
+// cbdAcc:  fraction of original CBDA converted to stable CBD (0→1)
+// Both are normalized to original CBDA content
+function molFracLive(wT,wC,wI,cbdaRem,cbdAcc){
+  const thca=wT*LR_THCA_PUR+wI*ISO_PURITY;
+  const cbdaTotal=wC*LR_CBDA_PUR;
+  const nT=thca/MW_THCA;
+  const nC=cbdaTotal*cbdaRem/MW_CBDA;
+  const nD=cbdaTotal*cbdAcc*(MW_CBD/MW_CBDA)/MW_CBD; // = cbdaTotal*cbdAcc/MW_CBDA
+  return nT/(nT+nC+nD+1e-9);
+}
+
+// ── Pre-sim decarb estimate (static, for card updates) ───────────
+// Integrates Moreno ODE analytically over full Run 1 at plateau temp
+function estimateDecarb(tc,pAbs,vessel,rpm,tMin){
+  const tSec=tMin*60;
+  const k2e=k2Eff(tc,pAbs,vessel,rpm);
+  const k8=k8Base(tc);
+  const cbdaRem=Math.exp(-k2e*tSec);
+  let cbdAcc;
+  if(Math.abs(k8-k2e)<1e-12){
+    cbdAcc=(1-cbdaRem)*Math.exp(-k8*tSec);
+  } else {
+    cbdAcc=k2e/(k8-k2e)*(Math.exp(-k2e*tSec)-Math.exp(-k8*tSec));
+    cbdAcc=Math.max(0,cbdAcc);
+  }
+  const cbdaConverted=1-cbdaRem;
+  const cbdDegraded=Math.max(0,cbdaConverted-cbdAcc);
+  return{cbdaRem,cbdAcc,cbdaConverted,cbdDegraded,k2e,k8};
+}
+
+function blendComp(){
+  const r1T=gf('r1-thca')/100,r1C=gf('r1-cbda')/100,r1I=gf('r1-iso')/100;
+  const tot=r1T+r1C+r1I;
+  if(tot<=0)return{thcaMolFrac:0.710,nativeTerp:10.7,wIso:0,wThcaLR:0.658,wCbdaLR:0.342};
+  const n=1/tot,wT=r1T*n,wC=r1C*n,wI=r1I*n;
+  const nativeTerp=(wT*LR_THCA_TERP+wC*LR_CBDA_TERP)*100;
+  const thca=wT*LR_THCA_PUR+wI*ISO_PURITY,cbda=wC*LR_CBDA_PUR;
+  const mf=(thca/MW_THCA)/((thca/MW_THCA)+(cbda/MW_CBDA)+1e-9);
+  return{thcaMolFrac:mf,nativeTerp,wIso:wI,wThcaLR:wT,wCbdaLR:wC};
+}
+
+function computeTerpScenarios(comp){
+  const r1tc=gf('r1-temp'),r1vac=gf('r1-vac'),r1t=gf('r1-time'),r1rpm=gf('r1-rpm');
+  const r2tc=gf('r2-temp'),r2vac=gf('r2-vac'),r2t=gf('r2-time'),r2rpm=gf('r2-rpm');
+  const r2Added=gf('r2-terp'),gross=comp.nativeTerp+r2Added;
+  const loss=empiricalLossScaled(r1tc,r1vac,r1t,r1rpm,r2tc,r2vac,r2t,r2rpm);
+  return{gross,
+    expected:Math.max(0.5,gross*(1-loss.expected)),
+    best:    Math.max(0.5,gross*(1-loss.low)),
+    worst:   Math.max(0.1,gross*(1-loss.high)),
+    r2RetExp: r2Added*(1-loss.expected),
+    r2RetBest:r2Added*(1-loss.low),
+    r2RetWorst:r2Added*(1-loss.high),
+    lossPct:loss};
+}
+
+// ── Live card updates ─────────────────────────────────────────────
+function updateCards(){
+  const comp=blendComp();
+  const storeC=gf('f-store'),vessel=gs('r1-vessel')||'reactor';
+  const r1tc=gf('r1-temp'),pAbs=gf('r1-vac'),tMin=gf('r1-time'),r1rpm=gf('r1-rpm');
+  const dc=estimateDecarb(r1tc,pAbs,vessel,r1rpm,tMin);
+  const liveX=molFracLive(comp.wThcaLR,comp.wCbdaLR,comp.wIso,dc.cbdaRem,dc.cbdAcc);
+  const sc=computeTerpScenarios(comp);
+  const oExp=getOnset(liveX,sc.expected),oBest=getOnset(liveX,sc.best),oWorst=getOnset(liveX,sc.worst);
+  const margin=oExp-storeC,mWorst=oWorst-storeC;
+  sv('cv-x',liveX.toFixed(3)+' x(THCA)');
+  // Show decarb + degradation
+  const degFlag=dc.cbdDegraded>0.02?' ⚠':'';
+  sv('cv-decarb',(dc.cbdaConverted*100).toFixed(1)+'%→CBD  Y:'+(dc.cbdDegraded*100).toFixed(1)+'%'+degFlag);
+  sv('cv-terp',sc.expected.toFixed(1)+'%  ['+sc.best.toFixed(1)+'–'+sc.worst.toFixed(1)+'%]');
+  sv('cv-onset',oExp.toFixed(1)+'°C  ['+oBest.toFixed(1)+'–'+oWorst.toFixed(1)+'°C]');
+  const re=document.getElementById('cv-risk');
+  if(!re)return;
+  if(margin<0&&mWorst<0){re.textContent='Safe ✓ all scenarios';re.style.color='#22cc66';}
+  else if(margin<0&&mWorst>=0){re.textContent='Safe expected ⚠ worst case';re.style.color='#ffbb22';}
+  else if(margin<10){re.textContent='Caution ⚠ (+'+margin.toFixed(1)+'°C)';re.style.color='#ffbb22';}
+  else{re.textContent='Crystallizes ✗ (+'+margin.toFixed(1)+'°C)';re.style.color='#ee4444';}
+  // Warn decarb card if CBD degradation is significant
+  const dc_card=document.getElementById('rv-decarb-card');
+  if(dc_card){dc_card.className='rcard decarb wide'+(dc.cbdDegraded>0.05?' warn':'');}
+}
+
+['r1-thca','r1-cbda','r1-iso','r1-temp','r1-vac','r1-time','r1-rpm','r1-vessel',
+ 'r2-terp','r2-temp','r2-vac','r2-time','r2-rpm','batch-size','f-store'].forEach(id=>{
+  const el=document.getElementById(id);
+  if(el){el.addEventListener('change',updateCards);el.addEventListener('input',updateCards);}
+});
+updateCards();
+
+// ── Canvas ────────────────────────────────────────────────────────
+const simCv=document.getElementById('simCv'),cx=simCv.getContext('2d');
+let CW=0,CH=0;
+function resize(){
+  const w=document.getElementById('sim-wrap');CW=w.clientWidth;CH=w.clientHeight;
+  if(CW<1||CH<1)return;
+  simCv.width=CW*devicePixelRatio;simCv.height=CH*devicePixelRatio;
+  cx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+}
+
+// ── Sim state ─────────────────────────────────────────────────────
+let running=false,raf=null,lastTs=0;
+let mols=[],evaps=[],nuclei=[],co2puffs=[],ydegpuffs=[];
+let simTempC=20,simPhaseIdx=0,simPhaseP=0,totalProg=0;
+let simComp=null,simSc=null;
+// Moreno consecutive model state (normalized fractions of original CBDA)
+let simCbdaRem=1.0;   // CBDA remaining
+let simCbdAcc=0.0;    // CBD accumulated (net of degradation)
+let simCbdDeg=0.0;    // CBD degraded to Y (lost moles)
+let simLiveX=0;
+let simTerpDisplay=0;
+
+const PHASES=[
+  {id:'r1heat', label:'Run 1 — heating',           dur:0.08,run:1},
+  {id:'r1blend',label:'Run 1 — blending / decarb', dur:0.40,run:1},
+  {id:'r1cool', label:'Run 1 — cooling',            dur:0.08,run:1},
+  {id:'r2add',  label:'Run 2 — terpene addition',   dur:0.14,run:2},
+  {id:'collect',label:'Cooling to storage temp',    dur:0.22,run:2},
+  {id:'done',   label:'Complete',                   dur:0.08,run:2},
+];
+
+function mkMol(type,x,y){
+  return{x:x!=null?x:CW*0.1+Math.random()*CW*0.8,y:y!=null?y:CH*0.1+Math.random()*CH*0.8,
+    vx:(Math.random()-0.5)*1.3,vy:(Math.random()-0.5)*1.3,
+    type,r:type===2?3.2:type===3?4.0:type===0?5.0:4.6,
+    crystal:false,opacity:1,wx:Math.random()*Math.PI*2,ws:0.03+Math.random()*0.03};
+}
+function initMols(){
+  mols=[];evaps=[];nuclei=[];co2puffs=[];ydegpuffs=[];
+  const r1T=gf('r1-thca'),r1C=gf('r1-cbda'),r1I=gf('r1-iso');
+  const tot=r1T+r1C+r1I||93,N=110;
+  for(let i=0;i<Math.round(N*r1T/tot*0.8);i++)mols.push(mkMol(0));
+  for(let i=0;i<Math.round(N*r1C/tot*0.8);i++)mols.push(mkMol(1));
+  for(let i=0;i<Math.round(N*r1I/tot*0.7);i++)mols.push(mkMol(3));
+  for(let i=0;i<Math.round((simComp?simComp.nativeTerp:10)/100*N*1.5);i++)mols.push(mkMol(2));
+}
+
+function startSim(){
+  if(running)return;
+  resize();simComp=blendComp();simSc=computeTerpScenarios(simComp);running=true;
+  document.getElementById('btnRun').disabled=true;
+  document.getElementById('btnStop').style.display='inline-block';
+  document.getElementById('rp').classList.remove('open');
+  simTerpDisplay=simComp.nativeTerp;
+  simTempC=20;simPhaseIdx=0;simPhaseP=0;totalProg=0;
+  simCbdaRem=1.0;simCbdAcc=0.0;simCbdDeg=0.0;
+  simLiveX=simComp.thcaMolFrac;
+  initMols();lastTs=0;raf=requestAnimationFrame(loop);
+}
+function stopSim(){
+  running=false;document.getElementById('btnRun').disabled=false;
+  document.getElementById('btnStop').style.display='none';
+  sv('stat-txt','Stopped');if(raf)cancelAnimationFrame(raf);
+}
+function closeResults(){document.getElementById('rp').classList.remove('open');setTimeout(resize,480);}
+
+function loop(ts){
+  if(!running)return;
+  if(!lastTs)lastTs=ts;
+  const dt=Math.min((ts-lastTs)/1000,0.05);lastTs=ts;
+  const ph=PHASES[simPhaseIdx];
+  simPhaseP+=dt/(ph.dur*20);
+  if(simPhaseP>=1){simPhaseP=0;simPhaseIdx++;if(simPhaseIdx>=PHASES.length){finishSim();return;}}
+  totalProg=0;
+  for(let i=0;i<simPhaseIdx;i++)totalProg+=PHASES[i].dur;
+  totalProg+=PHASES[simPhaseIdx].dur*simPhaseP;
+  const pid=PHASES[simPhaseIdx].id;
+  const r1T=gf('r1-temp'),r2T=gf('r2-temp'),storeC=gf('f-store');
+  if(pid==='r1heat')       simTempC=20+(r1T-20)*simPhaseP;
+  else if(pid==='r1blend') simTempC=r1T;
+  else if(pid==='r1cool')  simTempC=r1T-(r1T-r2T)*simPhaseP;
+  else if(pid==='r2add')   simTempC=r2T;
+  else if(pid==='collect') simTempC=Math.max(storeC,r2T-(r2T-storeC)*simPhaseP);
+  else simTempC=storeC;
+
+  // ── Moreno consecutive decarb ODE (numerical, per-tick) ────────
+  // Integrates CBDA→CBD→Y at current temperature each timestep
+  // Handles heating ramp correctly since T changes each tick
+  if(pid==='r1heat'||pid==='r1blend'){
+    const pAbs=gf('r1-vac'),vessel=gs('r1-vessel')||'reactor',r1rpm=gf('r1-rpm');
+    const k2e=k2Eff(simTempC,pAbs,vessel,r1rpm);
+    const k8=k8Base(simTempC);
+    // Scale dt to real time
+    const dtReal=dt*(gf('r1-time')*60)/(ph.dur*20);
+    // ODE step: Euler (dtReal small enough for accuracy)
+    const dCBDA = -k2e*simCbdaRem*dtReal;
+    const dCBD  = (k2e*simCbdaRem - k8*simCbdAcc)*dtReal;
+    const dY    = k8*simCbdAcc*dtReal;
+    simCbdaRem = Math.max(0, simCbdaRem+dCBDA);
+    simCbdAcc  = Math.max(0, simCbdAcc+dCBD);
+    simCbdDeg  = Math.min(1, simCbdDeg+dY);
+    simLiveX=molFracLive(simComp.wThcaLR,simComp.wCbdaLR,simComp.wIso,simCbdaRem,simCbdAcc);
+
+    // CO₂ puffs — scale with decarb rate
+    const convFrac=1-simCbdaRem;
+    if(Math.random()<Math.min(0.12,convFrac*0.3+0.02)&&CW>0){
+      const cm=mols.filter(m=>m.type===1&&!m.crystal&&m.opacity>0.5);
+      if(cm.length){const s=cm[Math.floor(Math.random()*cm.length)];
+        co2puffs.push({x:s.x,y:s.y,vx:(Math.random()-0.5)*0.8,vy:-1.2-Math.random()*1.5,life:1,r:2});}
+    }
+    // Y degradation puffs (red) — only when k8 significant (>110°C)
+    if(k8>1e-6&&Math.random()<Math.min(0.08,simCbdDeg*0.5)&&CW>0){
+      const cbdmols=mols.filter(m=>m.type===1&&!m.crystal&&m.opacity>0.5);
+      if(cbdmols.length){const s=cbdmols[Math.floor(Math.random()*cbdmols.length)];
+        ydegpuffs.push({x:s.x,y:s.y,vx:(Math.random()-0.5)*1.2,vy:-0.8-Math.random()*1.2,life:1,r:2.5});}
+    }
+  }
+
+  // ── Run 1 terpene loss ────────────────────────────────────────
+  if(pid==='r1blend'){
+    const batch=gf('batch-size')||5500,vessel=gs('r1-vessel')||'reactor',r1rpm=gf('r1-rpm');
+    simTerpDisplay=Math.max(0.3,simTerpDisplay-terpLossR1Rate(simTempC,gf('r1-vac'),batch,vessel,r1rpm)*dt*0.8);
+    if(Math.random()<0.09){
+      const tp=mols.filter(m=>m.type===2&&!m.crystal&&m.opacity>0.5);
+      if(tp.length){const t=tp[Math.floor(Math.random()*tp.length)];
+        evaps.push({x:t.x,y:t.y,vx:(Math.random()-0.5)*1.5,vy:-1.8-Math.random()*2,life:1});
+        t.opacity=0.1;const idx=mols.indexOf(t);
+        setTimeout(()=>{if(idx>-1&&mols[idx])mols.splice(idx,1);},500);}
+    }
+  }
+
+  // ── Run 2 terpene addition ────────────────────────────────────
+  if(pid==='r2add'){
+    const tc2=gf('r2-temp'),vac2=gf('r2-vac'),tMin2=gf('r2-time'),r2rpm=gf('r2-rpm');
+    const dtReal=dt*tMin2/(ph.dur*20);
+    simTerpDisplay+=gf('r2-terp')/tMin2*dtReal*(1-terpLossR2Rate(tc2,vac2,r2rpm)*dtReal);
+    if(Math.random()<0.06&&CW>0){
+      const nm=mkMol(2,CW*0.2+Math.random()*CW*0.6,CH*0.9);
+      nm.vy=-2.5-Math.random()*2;nm.opacity=0.3;mols.push(nm);
+      setTimeout(()=>{if(nm)nm.opacity=0.9;},350);}
+  }
+
+  // ── Crystallization ───────────────────────────────────────────
+  const sc=simSc||computeTerpScenarios(simComp);
+  if(pid==='collect'||pid==='done'){
+    const onset=getOnset(simLiveX,sc.expected);
+    if(simTempC<onset){
+      const sup=onset-simTempC;
+      if(Math.random()<Math.min(0.14,sup*0.006)){
+        const ct=simLiveX>0.84?1:0;
+        const cands=mols.filter(m=>(m.type===ct||m.type===3)&&!m.crystal);
+        if(cands.length>2){const seed=cands[Math.floor(Math.random()*cands.length)];
+          seed.crystal=true;seed.vx*=0.05;seed.vy*=0.05;
+          nuclei.push({x:seed.x,y:seed.y,r:seed.r*1.5,type:ct,members:[seed],growT:0});}
+      }
+      nuclei.forEach(n=>{n.growT+=dt;if(n.growT>0.35){n.growT=0;
+        const near=mols.filter(m=>(m.type===n.type||m.type===3)&&!m.crystal&&Math.hypot(m.x-n.x,m.y-n.y)<85);
+        if(near.length&&Math.random()<0.4){const m=near[Math.floor(Math.random()*near.length)];
+          m.crystal=true;m.vx*=0.05;m.vy*=0.05;n.members.push(m);n.r=Math.min(n.r+0.9,28);}}});
+    }
+  }
+
+  // ── Move molecules ────────────────────────────────────────────
+  const spd=pid==='r1blend'?1.3:0.75,therm=Math.max(0.15,(simTempC-20)/100);
+  const curRpm=ph.run===1?gf('r1-rpm'):gf('r2-rpm');
+  const agitSpd=0.7+0.3*Math.pow(Math.max(0,curRpm)/RPM_ANCHOR,1/3);
+  mols.forEach(m=>{
+    if(m.crystal){m.vx*=0.87;m.vy*=0.87;
+      const n=nuclei.find(n=>n.members.includes(m));
+      if(n){m.vx+=(n.x-m.x)*0.004;m.vy+=(n.y-m.y)*0.004;}
+      m.x+=m.vx;m.y+=m.vy;
+    }else{m.wx+=m.ws;
+      m.x+=m.vx*spd*(0.4+therm)*agitSpd+((m.type<2||m.type===3)?Math.sin(m.wx)*0.22:0);
+      m.y+=m.vy*spd*(0.4+therm)*agitSpd;}
+    if(m.x<m.r){m.x=m.r;m.vx=Math.abs(m.vx);}if(m.x>CW-m.r){m.x=CW-m.r;m.vx=-Math.abs(m.vx);}
+    if(m.y<m.r){m.y=m.r;m.vy=Math.abs(m.vy);}if(m.y>CH-m.r){m.y=CH-m.r;m.vy=-Math.abs(m.vy);}
+  });
+  evaps.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy-=0.04;p.life-=dt*1.8;});evaps=evaps.filter(p=>p.life>0);
+  co2puffs.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy-=0.02;p.life-=dt*1.4;p.r+=0.05;});co2puffs=co2puffs.filter(p=>p.life>0);
+  ydegpuffs.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy-=0.015;p.life-=dt*1.6;p.r+=0.04;});ydegpuffs=ydegpuffs.filter(p=>p.life>0);
+
+  drawSim(pid,sc,curRpm);
+
+  const pct=(totalProg*100).toFixed(0);
+  const tag=ph.run===1?'🔵 R1':'🟢 R2';
+  const convFrac=1-simCbdaRem;
+  const dstr=(pid==='r1heat'||pid==='r1blend')?
+    ' | CBDA→CBD '+(convFrac*100).toFixed(1)+'% · CBD→Y '+(simCbdDeg*100).toFixed(1)+'%':'';
+  const rpmStr=' | '+curRpm+'rpm (f='+fAgitEvap(curRpm).toFixed(2)+')';
+  sv('stat-txt',tag+' '+ph.label+' | '+simTempC.toFixed(0)+'°C | Terp: '+sc.expected.toFixed(1)+'% ['+sc.best.toFixed(1)+'–'+sc.worst.toFixed(1)+'%]'+dstr+rpmStr+' | Xtal: '+nuclei.length);
+  document.getElementById('prog-fill').style.width=pct+'%';sv('stat-pct',pct+'%');
+  raf=requestAnimationFrame(loop);
+}
+
+function drawSim(pid,sc,curRpm){
+  if(!CW||!CH)return;
+  cx.clearRect(0,0,CW,CH);
+  const hot=Math.max(0,Math.min(1,(simTempC-20)/100));
+  cx.fillStyle='rgb('+Math.round(8+hot*30)+','+Math.round(9+hot*6)+','+Math.round(18-hot*6)+')';
+  cx.fillRect(0,0,CW,CH);
+  const ph=PHASES[Math.min(simPhaseIdx,PHASES.length-1)];
+  cx.fillStyle=ph.run===1?'rgba(80,120,255,0.08)':'rgba(50,180,100,0.07)';cx.fillRect(0,0,CW,CH);
+  cx.font='bold '+Math.min(20,CW/18)+'px sans-serif';cx.textAlign='center';
+  cx.fillStyle=ph.run===1?'rgba(100,140,255,0.09)':'rgba(60,200,110,0.08)';
+  cx.fillText(ph.label.toUpperCase(),CW/2,CH/2-36);
+
+  // Decarb bar
+  const convFrac=1-simCbdaRem;
+  if(convFrac>0.01&&(ph.id==='r1heat'||ph.id==='r1blend')){
+    const bw=Math.min(CW*0.38,190),bh=6,bx=CW/2-bw/2,by=CH/2-18;
+    // CBDA→CBD progress
+    cx.fillStyle='rgba(80,40,120,0.5)';cx.fillRect(bx,by,bw,bh);
+    cx.fillStyle='rgba(180,100,255,0.85)';cx.fillRect(bx,by,bw*convFrac,bh);
+    // CBD→Y degradation overlay (red portion on top of purple)
+    if(simCbdDeg>0.001){
+      cx.fillStyle='rgba(220,60,40,0.80)';
+      cx.fillRect(bx+bw*convFrac-bw*simCbdDeg,by,bw*simCbdDeg,bh);
+    }
+    cx.fillStyle='rgba(200,150,255,0.85)';cx.font='bold 10px sans-serif';cx.textAlign='center';
+    const degStr=simCbdDeg>0.005?' · Y:'+(simCbdDeg*100).toFixed(1)+'% ⚠':'';
+    cx.fillText('CBDA→CBD '+(convFrac*100).toFixed(1)+'%'+degStr,CW/2,by+bh+13);
+    // second bar: net CBD accumulated
+    const by2=by+bh+18;
+    cx.fillStyle='rgba(40,80,40,0.4)';cx.fillRect(bx,by2,bw,4);
+    cx.fillStyle='rgba(80,220,100,0.85)';cx.fillRect(bx,by2,bw*simCbdAcc,4);
+    cx.fillStyle='rgba(100,220,130,0.7)';cx.font='10px sans-serif';cx.textAlign='center';
+    cx.fillText('Net CBD: '+(simCbdAcc*100).toFixed(1)+'%',CW/2,by2+14);
+  }
+
+  // Terpene band
+  if(ph.id==='r2add'||ph.id==='collect'||ph.id==='done'){
+    const bw=Math.min(CW*0.38,190),bh=5,bx=CW/2-bw/2,by=CH/2-14,maxT=20;
+    cx.fillStyle='rgba(40,80,40,0.4)';cx.fillRect(bx,by,bw,bh);
+    const lo=sc.worst/maxT,hi=sc.best/maxT,ex=Math.min(sc.expected/maxT,0.99);
+    cx.fillStyle='rgba(50,160,80,0.3)';cx.fillRect(bx+bw*Math.min(lo,hi),by,bw*Math.abs(hi-lo),bh);
+    cx.fillStyle='rgba(80,220,100,0.9)';cx.fillRect(bx+bw*ex-1,by-1,3,bh+2);
+    cx.fillStyle='rgba(100,220,130,0.7)';cx.font='bold 10px sans-serif';cx.textAlign='center';
+    cx.fillText('Terp exp '+sc.expected.toFixed(1)+'% ['+sc.best.toFixed(1)+'–'+sc.worst.toFixed(1)+'%] | '+curRpm+'rpm',CW/2,by+bh+13);
+  }
+
+  cx.fillStyle='rgba(180,200,255,0.72)';cx.font='bold 14px sans-serif';cx.textAlign='left';
+  cx.fillText(simTempC.toFixed(0)+'°C',14,CH-28);
+  cx.font='11px sans-serif';cx.fillStyle='rgba(130,150,200,0.62)';
+  cx.fillText('x(THCA): '+simLiveX.toFixed(3)+'  Terp: '+simTerpDisplay.toFixed(1)+'%  f_agit: '+fAgitEvap(curRpm).toFixed(2),14,CH-12);
+  cx.fillStyle=ph.run===1?'rgba(80,120,255,0.65)':'rgba(50,200,100,0.65)';
+  cx.font='bold 10px sans-serif';cx.textAlign='right';cx.fillText('RUN '+ph.run,CW-10,16);
+
+  // H-bonds fade with decarb
+  if(simCbdaRem>0.05){
+    const acids=mols.filter(m=>(m.type===0||m.type===1||m.type===3)&&!m.crystal);
+    for(let i=0;i<acids.length;i++)for(let j=i+1;j<Math.min(i+6,acids.length);j++){
+      const o=acids[j],d=Math.hypot(acids[i].x-o.x,acids[i].y-o.y);
+      if(d<32){const a=(32-d)/32*0.18*simCbdaRem;
+        cx.beginPath();cx.strokeStyle='rgba(140,180,255,'+a+')';cx.lineWidth=0.7;cx.setLineDash([2,3]);
+        cx.moveTo(acids[i].x,acids[i].y);cx.lineTo(o.x,o.y);cx.stroke();cx.setLineDash([]);}
+    }
+  }
+  nuclei.forEach(n=>{cx.beginPath();cx.arc(n.x,n.y,n.r*2.8,0,Math.PI*2);
+    const col=n.type===0?'rgba(160,180,255,':'rgba(160,255,200,';
+    cx.fillStyle=col+'0.07)';cx.fill();cx.strokeStyle=col+'0.2)';cx.lineWidth=1;cx.stroke();});
+  const typeCol=['#4466ff','#22cc88','#ffaa22','#eeeeee'];
+  mols.forEach(m=>{cx.globalAlpha=m.opacity;
+    if(m.crystal){const s=m.r*1.7;cx.fillStyle=m.type===1?'#aaffcc':'#aabbff';
+      cx.strokeStyle=m.type===1?'#22cc88':'#5577ff';cx.lineWidth=1;
+      cx.fillRect(m.x-s/2,m.y-s/2,s,s);cx.strokeRect(m.x-s/2,m.y-s/2,s,s);
+    }else{cx.beginPath();cx.arc(m.x,m.y,m.r,0,Math.PI*2);cx.fillStyle=typeCol[m.type]||'#888';cx.fill();
+      if(m.type===3){cx.strokeStyle='rgba(200,200,255,0.45)';cx.lineWidth=1;cx.stroke();}}
+    cx.globalAlpha=1;});
+  evaps.forEach(p=>{cx.globalAlpha=p.life*0.6;cx.beginPath();cx.arc(p.x,p.y,2.5,0,Math.PI*2);cx.fillStyle='#ff7733';cx.fill();cx.globalAlpha=1;});
+  co2puffs.forEach(p=>{cx.globalAlpha=p.life*0.5;cx.beginPath();cx.arc(p.x,p.y,p.r,0,Math.PI*2);cx.fillStyle='#cc88ff';cx.fill();cx.globalAlpha=1;});
+  ydegpuffs.forEach(p=>{cx.globalAlpha=p.life*0.55;cx.beginPath();cx.arc(p.x,p.y,p.r,0,Math.PI*2);cx.fillStyle='#ff4444';cx.fill();cx.globalAlpha=1;});
+}
+
+// ── Finish ────────────────────────────────────────────────────────
+function finishSim(){
+  running=false;
+  document.getElementById('btnRun').disabled=false;
+  document.getElementById('btnStop').style.display='none';
+  document.getElementById('prog-fill').style.width='100%';
+  sv('stat-pct','100%');
+  const r1tc=gf('r1-temp');
+  if(simCbdDeg>0.02){
+    sv('stat-txt','Complete ⚠ — CBD degradation detected ('+(simCbdDeg*100).toFixed(1)+'% → Y)');
+  } else {
+    sv('stat-txt','Complete — results ready');
+  }
+
+  const storeC=gf('f-store'),comp=simComp,vessel=gs('r1-vessel')||'reactor';
+  const r1rpm=gf('r1-rpm'),r2rpm=gf('r2-rpm');
+  const sc=simSc||computeTerpScenarios(comp);
+  const convFrac=1-simCbdaRem;
+
+  const oExp=getOnset(simLiveX,sc.expected),oBest=getOnset(simLiveX,sc.best),oWorst=getOnset(simLiveX,sc.worst);
+  const mExp=oExp-storeC,mBest=oBest-storeC,mWorst=oWorst-storeC;
+
+  const vExp33=calcViscMV(sc.r2RetExp,comp.wCbdaLR,convFrac,33);
+  const vBest33=calcViscMV(sc.r2RetBest,comp.wCbdaLR,convFrac,33);
+  const vWorst33=calcViscMV(sc.r2RetWorst,comp.wCbdaLR,convFrac,33);
+  const vExp35=calcViscMV(sc.r2RetExp,comp.wCbdaLR,convFrac,35);
+  const vLo=Math.min(vBest33,vWorst33),vHi=Math.max(vBest33,vWorst33);
+
+  sv('rv-visc',vExp33.toLocaleString()+' mPa·s @ 33°C  ('+vExp35.toLocaleString()+' mPa·s @ 35°C)');
+  sv('rv-visc-range','range: '+vLo.toLocaleString()+'–'+vHi.toLocaleString()+' mPa·s (±1 SD)');
+  sv('rv-onset',oExp.toFixed(1)+'°C');
+  sv('rv-onset-range','best '+oBest.toFixed(1)+'°C  /  worst '+oWorst.toFixed(1)+'°C');
+  const me=document.getElementById('rv-margin');
+  if(me){me.textContent=(mExp>=0?'+':'')+mExp.toFixed(1)+'°C';me.style.color=mExp<0?'#22cc66':mExp<10?'#ffbb22':'#ee4444';}
+  sv('rv-margin-range','best '+(mBest>=0?'+':'')+mBest.toFixed(1)+'  /  worst '+(mWorst>=0?'+':'')+mWorst.toFixed(1)+'°C');
+  const re=document.getElementById('rv-risk');
+  if(re){
+    if(mExp<0&&mWorst<0){re.textContent='Safe ✓ all scenarios';re.style.color='#22cc66';}
+    else if(mExp<0&&mWorst>=0){re.textContent='Safe expected ⚠ worst case';re.style.color='#ffbb22';}
+    else if(mExp<10){re.textContent='Caution ⚠';re.style.color='#ffbb22';}
+    else{re.textContent='Crystallizes ✗';re.style.color='#ee4444';}
+  }
+  sv('rv-risk-sub',mWorst>=0?'worst: volatile LR input':'all scenarios clear');
+
+  // Decarb card — Moreno model detail
+  const k2e=k2Eff(r1tc,gf('r1-vac'),vessel,r1rpm);
+  const k8=k8Base(r1tc);
+  const degWarn=simCbdDeg>0.05?' ⚠ SIGNIFICANT':'';
+  sv('rv-decarb',
+    'CBDA converted: '+(convFrac*100).toFixed(1)+'%\n'+
+    'Net CBD formed: '+(simCbdAcc*100).toFixed(1)+'%\n'+
+    'CBD→Y lost: '+(simCbdDeg*100).toFixed(1)+'%'+degWarn+'\n'+
+    'x(THCA) final: '+simLiveX.toFixed(4));
+  sv('rv-decarb-sub',
+    'k₂_eff='+k2e.toExponential(2)+' s⁻¹ · k₈='+k8.toExponential(2)+' s⁻¹\n'+
+    'f_vac='+fVacDecarb(gf('r1-vac')).toFixed(3)+' · f_agit='+fAgitDecarb(r1rpm).toFixed(3)+' · f_mat=0.90');
+  // Warn card border if CBD degradation significant
+  const dc_card=document.getElementById('rv-decarb-card');
+  if(dc_card)dc_card.className='rcard decarb wide'+(simCbdDeg>0.05?' warn':'');
+
+  // Agitation card
+  const fa1=fAgitEvap(r1rpm),fa2=fAgitEvap(r2rpm);
+  sv('rv-agit','R1 '+r1rpm+'rpm → f_evap='+fa1.toFixed(3)+' · f_decarb='+fAgitDecarb(r1rpm).toFixed(3)+'\nR2 '+r2rpm+'rpm → f_evap='+fa2.toFixed(3));
+  sv('rv-agit-sub',(r1rpm===250&&r2rpm===250)?'At calibration anchor (250rpm)':'Deviation from 250rpm anchor — est. ±15%');
+
+  sv('rv-terp-emp',
+    'Gross: '+sc.gross.toFixed(1)+'%  Ret exp: '+sc.expected.toFixed(2)+'%  ['+sc.best.toFixed(2)+'–'+sc.worst.toFixed(2)+'%]\n'+
+    'R2 ret: exp '+sc.r2RetExp.toFixed(2)+'%  best '+sc.r2RetBest.toFixed(2)+'%  worst '+sc.r2RetWorst.toFixed(2)+'%');
+
+  // CBDA state selector
+  const sel=document.getElementById('r1-decarb');
+  if(sel){
+    if(convFrac>0.05&&r1tc>=65){
+      let opt=sel.querySelector('option[value="dynamic"]');
+      if(!opt){opt=document.createElement('option');opt.value='dynamic';sel.appendChild(opt);}
+      opt.textContent='Sim result: '+(convFrac*100).toFixed(0)+'% conv · '+(simCbdAcc*100).toFixed(0)+'% net CBD';
+      sel.value='dynamic';
+    } else {
+      const opt=sel.querySelector('option[value="dynamic"]');if(opt)sel.removeChild(opt);
+      sv('stat-txt','Complete — decarb negligible ('+(convFrac*100).toFixed(1)+'%) — input state preserved');
+    }
+  }
+
+  drawPhaseChart(simLiveX,sc.expected,sc.best,sc.worst,oExp,oBest,oWorst,storeC,mExp);
+  drawViscBar(vExp33,vLo,vHi,mExp);
+
+  let txt='';
+  const dn='CBDA: '+(convFrac*100).toFixed(0)+'% conv → '+(simCbdAcc*100).toFixed(0)+'% net CBD · '+(simCbdDeg*100).toFixed(1)+'% lost to Y · x='+simLiveX.toFixed(3)+'. ';
+  const tn='Terp '+sc.expected.toFixed(1)+'% ['+sc.best.toFixed(1)+'–'+sc.worst.toFixed(1)+'%]. ';
+  const vn=vExp33.toLocaleString()+' mPa·s ['+vLo.toLocaleString()+'–'+vHi.toLocaleString()+']. ';
+  const degNote=simCbdDeg>0.05?' ⚠ CBD degradation significant at '+r1tc+'°C — consider lower temp or shorter time.':'';
+  if(mExp<0&&mWorst<0)      txt='✓ Safe all scenarios. '+dn+tn+vn+degNote;
+  else if(mExp<0&&mWorst>=0)txt='⚠ Expected safe, worst case risk. '+dn+tn+vn+degNote;
+  else if(mExp<10)          txt='⚠ Marginal — onset '+mExp.toFixed(1)+'°C above storage. '+dn+tn+vn+degNote;
+  else                      txt='✗ Crystallizes at '+storeC+'°C. +'+mExp.toFixed(0)+'°C. '+dn+tn+degNote;
+  sv('res-interp',txt);
+  document.getElementById('rp').classList.add('open');setTimeout(resize,480);
+}
+
+// ── Phase diagram ─────────────────────────────────────────────────
+function drawPhaseChart(mf,effExp,effBest,effWorst,oExp,oBest,oWorst,storeC,margin){
+  const pc=document.getElementById('phCv');if(!pc)return;
+  const c=pc.getContext('2d'),W=pc.width,H=pc.height;
+  c.clearRect(0,0,W,H);c.fillStyle='#0e0f22';c.fillRect(0,0,W,H);
+  const PL=36,PR=6,PT=13,PB=24,pw=W-PL-PR,ph=H-PT-PB;
+  const TcMin=0,TcMax=150,tX=x=>PL+x*pw,tY=T=>PT+(1-(T-TcMin)/(TcMax-TcMin))*ph;
+  [[effBest,'rgba(50,180,80,0.55)'],[effExp,'#4488ff'],[effWorst,'rgba(220,100,50,0.55)']].forEach(([eff,col],idx)=>{
+    const dep=terpDep(eff),TaE=430-dep,TbE=395-dep;
+    const lqTc=x=>Math.min(liqA(x,TaE),liqB(x,TbE))-273.15;
+    const N=120;c.beginPath();c.strokeStyle=col;c.lineWidth=idx===1?1.8:1.0;c.setLineDash(idx===1?[]:[3,3]);
+    for(let i=0;i<=N;i++){i===0?c.moveTo(tX(0),tY(lqTc(0))):c.lineTo(tX(i/N),tY(lqTc(i/N)));}
+    c.stroke();c.setLineDash([]);});
+  c.strokeStyle='rgba(255,200,50,0.5)';c.lineWidth=0.8;c.setLineDash([3,3]);
+  c.beginPath();c.moveTo(tX(0),tY(storeC));c.lineTo(tX(1),tY(storeC));c.stroke();c.setLineDash([]);
+  c.fillStyle='rgba(200,160,40,0.8)';c.font='8px sans-serif';c.textAlign='left';c.fillText(storeC+'°C',PL+2,tY(storeC)-2);
+  c.strokeStyle='rgba(180,60,180,0.3)';c.lineWidth=0.8;c.setLineDash([2,3]);
+  c.beginPath();c.moveTo(tX(mf),tY(0));c.lineTo(tX(mf),tY(TcMax));c.stroke();c.setLineDash([]);
+  [[oBest,'rgba(50,200,80,0.9)'],[oExp,margin<0?'#22cc66':margin<10?'#ffbb22':'#ee4444'],[oWorst,'rgba(220,80,50,0.9)']].forEach(([ot,col],i)=>{
+    c.beginPath();c.arc(tX(mf),tY(ot),i===1?5:3.5,0,Math.PI*2);c.fillStyle=col;c.fill();});
+  c.fillStyle='#445';c.font='8px sans-serif';c.textAlign='right';
+  [0,40,80,120].forEach(T=>c.fillText(T+'°',PL-3,tY(T)+3));
+  c.textAlign='center';[0,0.5,1].forEach(x=>c.fillText((x*100)+'%',tX(x),H-PB+10));
+  c.fillStyle='#334';c.font='8px sans-serif';c.fillText('Mole fraction THCA',PL+pw/2,H-1);
+  c.save();c.translate(9,PT+ph/2);c.rotate(-Math.PI/2);c.fillText('Temp °C',0,0);c.restore();
+}
+
+// ── Viscosity bar ─────────────────────────────────────────────────
+function drawViscBar(visc,viscLo,viscHi,margin){
+  const vc=document.getElementById('viCv');if(!vc)return;
+  const c=vc.getContext('2d'),W=vc.width,H=vc.height;
+  c.clearRect(0,0,W,H);c.fillStyle='#0e0f22';c.fillRect(0,0,W,H);
+  const PL=8,PR=8,PT=20,PB=18,maxV=20000,pw=W-PL-PR;
+  const g=c.createLinearGradient(PL,0,W-PR,0);
+  g.addColorStop(0,'#1a2255');g.addColorStop(0.5,'#6633aa');g.addColorStop(1,'#cc1166');
+  c.fillStyle=g;c.fillRect(PL,PT,pw,H-PT-PB);
+  [{v:360,l:'360',col:'#4488ff'},{v:2156,l:'2,156',col:'#44aaff'},
+   {v:9710,l:'9,710',col:'#aa66ff'},{v:14040,l:'14k',col:'#ff2288'}].forEach(b=>{
+    const bx=PL+Math.min(b.v,maxV)/maxV*pw;
+    c.strokeStyle=b.col;c.lineWidth=1.2;c.beginPath();c.moveTo(bx,PT);c.lineTo(bx,H-PB);c.stroke();
+    c.fillStyle=b.col;c.font='8px sans-serif';c.textAlign='center';c.fillText(b.l,bx,PT-3);});
+  const xlo=PL+Math.min(viscLo,maxV)/maxV*pw,xhi=PL+Math.min(viscHi,maxV)/maxV*pw;
+  c.fillStyle='rgba(100,200,120,0.2)';c.fillRect(xlo,PT,Math.max(2,xhi-xlo),H-PT-PB);
+  const vx=PL+Math.min(visc,maxV)/maxV*pw;
+  c.beginPath();c.arc(vx,(H-PB+PT)/2,5,0,Math.PI*2);
+  c.fillStyle=margin<0?'#22cc66':margin<10?'#ffbb22':'#ee4444';c.fill();
+  c.strokeStyle='#fff';c.lineWidth=1.5;c.stroke();
+  c.fillStyle='#dde';c.font='bold 8px sans-serif';c.textAlign='center';
+  c.fillText('▼ '+visc.toLocaleString(),vx,H-PB+10);
+  c.fillStyle='#445';c.font='8px sans-serif';c.textAlign='center';
+  [0,5000,10000,15000,20000].forEach(v=>c.fillText(v>=1000?(v/1000)+'k':'0',PL+v/maxV*pw,H-1));
+}
+
+// ── Idle ──────────────────────────────────────────────────────────
+function idleDraw(){
+  if(running)return;resize();
+  if(!CW||!CH){requestAnimationFrame(idleDraw);return;}
+  cx.fillStyle='#080912';cx.fillRect(0,0,CW,CH);
+  cx.fillStyle='rgba(80,100,200,0.10)';
+  cx.font='bold '+Math.min(15,CW/26)+'px sans-serif';cx.textAlign='center';
+  cx.fillText('Configure Run 1 and Run 2 — then press ▶ Run simulation',CW/2,CH/2-8);
+  cx.fillStyle='rgba(70,90,180,0.06)';cx.font=Math.min(12,CW/34)+'px sans-serif';
+  cx.fillText('Moreno 2020 CBDA→CBD→Y · Agitation N^(2/3) · Multivariate viscosity · 8-run calibration',CW/2,CH/2+14);
+  requestAnimationFrame(idleDraw);
+}
+window.addEventListener('resize',()=>{cx.setTransform(1,0,0,1,0,0);resize();});
+resize();requestAnimationFrame(idleDraw);
+</script>
+</body></html>
